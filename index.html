@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="2026 FIFA 世界盃互動賽事資料儀表板：104 場賽果、12 組積分、淘汰賽路徑、16 座球場與主辦城市地圖、球隊比較視覺化。">
+<meta name="theme-color" content="#0d2354">
+<title>2026 FIFA 世界盃｜互動賽事、球場地圖與球隊比較儀表板</title>
+<link rel="preconnect" href="https://unpkg.com">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#f5f7fb;--panel:#fff;--ink:#172033;--muted:#657084;--line:#dbe2ec;
+  --blue:#1769ff;--blue2:#e8f0ff;--green:#0c9b6c;--gold:#d49a00;--red:#dc3f56;
+  --purple:#7656d6;--teal:#0a9ca6;--orange:#e27d2f;
+  --shadow:0 12px 30px rgba(24,39,75,.08);--radius:20px
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:"Microsoft JhengHei","Noto Sans TC",system-ui,-apple-system,sans-serif;background:linear-gradient(180deg,#edf4ff 0,#f7f9fc 28%,#f5f7fb 100%);color:var(--ink)}
+button,input,select{font:inherit}
+button{cursor:pointer}
+a{color:var(--blue)}
+.wrap{max-width:1500px;margin:auto;padding:22px}
+.hero{background:linear-gradient(135deg,#0d2354,#1769ff 55%,#19a8d8);color:#fff;border-radius:28px;padding:28px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.hero:after{content:"⚽";position:absolute;right:26px;top:4px;font-size:120px;opacity:.12;transform:rotate(-12deg)}
+.hero h1{font-size:clamp(28px,4vw,48px);margin:0 0 8px}
+.hero p{margin:0;max-width:960px;line-height:1.8;color:#e9f1ff}
+.hero-meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.pill{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.26);padding:8px 12px;border-radius:999px;font-size:14px}
+.metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:18px 0}
+.metric{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 6px 18px rgba(24,39,75,.05)}
+.metric small{display:block;color:var(--muted);margin-bottom:7px}
+.metric strong{font-size:28px}
+.metric .sub{font-size:13px;color:var(--muted);margin-top:4px}
+.nav{display:flex;gap:8px;flex-wrap:wrap;position:sticky;top:0;z-index:900;background:rgba(245,247,251,.94);backdrop-filter:blur(10px);padding:10px 0}
+.tab-btn{border:1px solid var(--line);background:#fff;padding:10px 15px;border-radius:999px;color:var(--ink)}
+.tab-btn.active{background:var(--ink);color:#fff;border-color:var(--ink)}
+.panel{display:none}.panel.active{display:block}
+.section{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin:14px 0;box-shadow:0 6px 18px rgba(24,39,75,.04)}
+.section h2,.section h3{margin-top:0}
+.grid2{display:grid;grid-template-columns:1.2fr .8fr;gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.controls{display:grid;grid-template-columns:2fr repeat(4,minmax(130px,1fr));gap:10px}
+.compare-controls{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.venue-controls{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
+label{font-size:13px;color:var(--muted);display:block}
+input,select{width:100%;margin-top:6px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.btn{border:0;background:var(--blue);color:#fff;border-radius:12px;padding:10px 14px}
+.btn.secondary{background:#eef2f7;color:var(--ink)}
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:14px;margin-top:14px}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th,td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:#f7f9fc;color:#4c5870;font-size:13px}
+tr:hover td{background:#fafcff}
+.score{font-weight:800;font-size:17px}.flag{font-size:20px;margin-right:5px}
+.badge{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:5px 9px;background:var(--blue2);color:#1759c7;font-size:12px}
+.badge.gold{background:#fff4cc;color:#8a6500}.badge.green{background:#e6f8f1;color:#087755}.badge.red{background:#ffe8ec;color:#ae2940}
+.kpis-line{display:flex;gap:10px;flex-wrap:wrap}.mini{padding:9px 12px;background:#f7f9fc;border:1px solid var(--line);border-radius:12px}
+.bar-row{display:grid;grid-template-columns:120px 1fr 42px;align-items:center;gap:10px;margin:10px 0}
+.bar-track{height:11px;background:#edf1f6;border-radius:999px;overflow:hidden}.bar-fill{height:100%;background:linear-gradient(90deg,#1769ff,#19a8d8);border-radius:999px}
+.group-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.group-card{border:1px solid var(--line);border-radius:16px;padding:14px;background:#fff}
+.group-card h3{display:flex;justify-content:space-between;align-items:center}.group-card table{min-width:0;font-size:13px}.group-card th,.group-card td{padding:8px 6px}
+.rank-qual{background:#edf9f3}.rank-third{background:#fff8df}
+.bracket-scroll{overflow-x:auto;padding-bottom:8px}.bracket{display:grid;grid-template-columns:repeat(6,220px) 220px;gap:18px;min-width:1640px;align-items:start}
+.round h3{position:sticky;top:58px;background:#fff;padding:9px 0;z-index:2}
+.match-card{border:1px solid var(--line);border-radius:14px;padding:10px;margin:10px 0;background:#fff;transition:.2s}
+.match-card:hover{transform:translateY(-1px);box-shadow:0 8px 22px rgba(24,39,75,.08)}.match-card.highlight{outline:3px solid rgba(23,105,255,.24);border-color:var(--blue)}.match-card.dim{opacity:.25}
+.team-line{display:flex;justify-content:space-between;gap:8px;padding:3px 0}.winner{font-weight:800;color:#0a7655}.match-meta{font-size:11px;color:var(--muted);margin-top:6px}
+.champion-box{background:linear-gradient(145deg,#fff7d8,#fff);border:1px solid #efd77e;border-radius:18px;padding:20px;text-align:center}.champion-box .cup{font-size:54px}.champion-box strong{font-size:28px}
+.team-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.team-head .bigflag{font-size:48px}.timeline{border-left:3px solid #dfe7f2;margin-left:8px;padding-left:18px}
+.timeline-item{position:relative;margin:14px 0}.timeline-item:before{content:"";position:absolute;left:-25px;top:7px;width:11px;height:11px;background:var(--blue);border-radius:50%}
+.note{font-size:13px;color:var(--muted);line-height:1.7}.empty{text-align:center;padding:30px;color:var(--muted)}
+.map-layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,.8fr);gap:16px}
+#venueMap{height:600px;border-radius:18px;border:1px solid var(--line);z-index:1}
+.venue-list{display:grid;gap:10px;max-height:600px;overflow:auto;padding-right:3px}
+.venue-card{border:1px solid var(--line);border-radius:14px;padding:13px;background:#fff}.venue-card h3{font-size:16px;margin:0 0 6px}.venue-card p{margin:3px 0}
+.capacity{font-weight:800;color:var(--blue)}
+.country-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}
+.country-card{border:1px solid var(--line);border-radius:16px;padding:14px;background:#fff}
+.chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.chart-box{height:380px;position:relative}.chart-box.tall{height:460px}
+.compare-table-wrap{overflow:auto;border:1px solid var(--line);border-radius:14px;margin-top:14px}
+.path-chips{display:flex;gap:6px;flex-wrap:wrap}.path-chip{padding:6px 9px;border-radius:999px;background:#eef3fb;font-size:12px}.path-chip.reached{background:#e6f8f1;color:#087755;font-weight:700}
+.source-box{background:#f7f9fc;border:1px solid var(--line);border-radius:14px;padding:14px}
+.footer{font-size:13px;color:var(--muted);padding:18px 4px 28px;line-height:1.7}
+@media(max-width:1100px){.metrics{grid-template-columns:repeat(3,1fr)}.grid2,.map-layout{grid-template-columns:1fr}.group-grid{grid-template-columns:repeat(2,1fr)}.controls{grid-template-columns:1fr 1fr}.compare-controls,.grid4{grid-template-columns:1fr 1fr}.venue-list{max-height:none}.chart-grid{grid-template-columns:1fr}}
+@media(max-width:680px){.wrap{padding:12px}.hero{padding:22px}.metrics{grid-template-columns:repeat(2,1fr)}.group-grid,.grid3,.grid4,.country-summary{grid-template-columns:1fr}.controls,.compare-controls,.venue-controls{grid-template-columns:1fr}.metric strong{font-size:24px}.section{padding:14px}#venueMap{height:470px}.chart-box,.chart-box.tall{height:340px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero">
+  <h1>2026 FIFA 世界盃｜超級互動資料儀表板</h1>
+  <p>104 場完整賽果、12 組積分、淘汰賽路徑、48 隊戰績分析，再加入 16 座官方賽事球場與主辦城市互動地圖，以及多隊比較、散點分析、雷達圖與容量統計。</p>
+  <div class="hero-meta">
+    <span class="pill">🏆 冠軍：西班牙</span><span class="pill">🥈 亞軍：阿根廷</span><span class="pill">🥉 季軍：英格蘭</span>
+    <span class="pill">🏟️ 16 座球場</span><span class="pill">🌎 3 個主辦國</span><span class="pill">📅 資料更新：2026-07-20</span>
+  </div>
+</header>
+
+<section id="metrics" class="metrics"></section>
+
+<nav class="nav" aria-label="主要功能">
+  <button class="tab-btn active" data-tab="overview">總覽</button>
+  <button class="tab-btn" data-tab="matches">全部賽事</button>
+  <button class="tab-btn" data-tab="groups">小組積分</button>
+  <button class="tab-btn" data-tab="bracket">淘汰賽路徑</button>
+  <button class="tab-btn" data-tab="team">球隊分析</button>
+  <button class="tab-btn" data-tab="compare">球隊比較</button>
+  <button class="tab-btn" data-tab="venues">球場與城市地圖</button>
+</nav>
+
+<main>
+<section id="overview" class="panel active">
+  <div class="grid2">
+    <div class="section"><h2>賽事總覽</h2><div id="stageBars"></div></div>
+    <div class="section">
+      <h2>本屆最終名次</h2>
+      <div class="champion-box"><div class="cup">🏆</div><div class="note">2026 FIFA 世界盃冠軍</div><strong>🇪🇸 西班牙</strong><div style="margin-top:10px">冠軍賽 1－0 擊敗 🇦🇷 阿根廷</div></div>
+      <div style="margin-top:14px" class="kpis-line"><span class="mini">🥈 阿根廷</span><span class="mini">🥉 英格蘭</span><span class="mini">第 4 名 法國</span></div>
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="section"><h2>全賽事進球最多球隊</h2><div id="topGoals"></div></div>
+    <div class="section"><h2>戰績最佳球隊</h2><div id="topWins"></div></div>
+  </div>
+  <div class="section">
+    <h2>快速探索</h2>
+    <div class="grid4">
+      <button class="btn" data-jump="matches">搜尋 104 場賽果</button>
+      <button class="btn" data-jump="groups">查看 12 組積分榜</button>
+      <button class="btn" data-jump="compare">比較 2～4 支球隊</button>
+      <button class="btn" data-jump="venues">探索 16 座球場</button>
+    </div>
+  </div>
+</section>
+
+<section id="matches" class="panel">
+  <div class="section">
+    <h2>全部賽事檢索</h2>
+    <div class="controls">
+      <label>關鍵字搜尋<input id="searchInput" placeholder="輸入球隊名稱、代碼、階段…"></label>
+      <label>賽事階段<select id="stageFilter"><option value="">全部階段</option></select></label>
+      <label>小組<select id="groupFilter"><option value="">全部小組</option></select></label>
+      <label>球隊<select id="teamFilter"><option value="">全部球隊</option></select></label>
+      <label>排序<select id="sortFilter"><option value="dateAsc">日期：舊 → 新</option><option value="dateDesc">日期：新 → 舊</option><option value="goalsDesc">總進球：高 → 低</option><option value="marginDesc">分差：大 → 小</option></select></label>
+    </div>
+    <div class="toolbar"><button class="btn secondary" id="resetFilters">重設篩選</button><button class="btn secondary" id="downloadCsv">下載目前結果 CSV</button><span id="matchCount" class="badge"></span></div>
+    <div class="table-wrap"><table><thead><tr><th>台灣日期</th><th>階段</th><th>小組</th><th>主隊</th><th>比數</th><th>客隊</th><th>備註</th></tr></thead><tbody id="matchesBody"></tbody></table></div>
+  </div>
+</section>
+
+<section id="groups" class="panel"><div class="section"><h2>12 組最終積分榜</h2><p class="note">綠底為小組前二，淡金底為第三名；8 支最佳第三名另以標籤標示。</p><div id="groupGrid" class="group-grid"></div></div></section>
+
+<section id="bracket" class="panel">
+  <div class="section">
+    <div style="display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:end">
+      <div><h2>淘汰賽完整路徑</h2><p class="note">選擇球隊即可突出其晉級路徑；PK 戰以括號標示。</p></div>
+      <label style="min-width:220px">突出顯示球隊<select id="bracketTeam"><option value="">顯示全部</option></select></label>
+    </div>
+    <div class="bracket-scroll"><div id="bracketGrid" class="bracket"></div></div>
+  </div>
+</section>
+
+<section id="team" class="panel">
+  <div class="section">
+    <div style="display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:end">
+      <div><h2>單隊完整賽程與戰績分析</h2><p class="note">檢視任一參賽隊伍從小組賽到淘汰賽的全部出賽紀錄。</p></div>
+      <label style="min-width:260px">選擇球隊<select id="teamAnalysis"></select></label>
+    </div>
+    <div id="teamAnalysisContent" style="margin-top:16px"></div>
+  </div>
+</section>
+
+<section id="compare" class="panel">
+  <div class="section">
+    <h2>球隊比較視覺化</h2>
+    <p class="note">最多同時比較 4 支球隊。圖表包含勝場、進失球、淨勝球、勝率、場均進球、防守表現與晉級深度。</p>
+    <div class="compare-controls">
+      <label>球隊 1<select class="compare-select" id="compare1"></select></label>
+      <label>球隊 2<select class="compare-select" id="compare2"></select></label>
+      <label>球隊 3<select class="compare-select" id="compare3"><option value="">不選擇</option></select></label>
+      <label>球隊 4<select class="compare-select" id="compare4"><option value="">不選擇</option></select></label>
+    </div>
+    <div id="compareSummary" class="metrics" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-top:16px"></div>
+    <div class="chart-grid">
+      <div class="section" style="margin:0"><h3>核心戰績比較</h3><div class="chart-box"><canvas id="compareBar"></canvas></div></div>
+      <div class="section" style="margin:0"><h3>綜合能力雷達圖</h3><div class="chart-box"><canvas id="compareRadar"></canvas></div></div>
+      <div class="section" style="margin:0"><h3>48 隊進攻 × 防守散點圖</h3><div class="chart-box tall"><canvas id="teamScatter"></canvas></div></div>
+      <div class="section" style="margin:0"><h3>晉級路徑比較</h3><div id="comparePaths"></div></div>
+    </div>
+    <div class="compare-table-wrap"><table><thead><tr><th>球隊</th><th>場次</th><th>勝</th><th>和</th><th>負</th><th>進球</th><th>失球</th><th>淨勝球</th><th>勝率</th><th>場均進球</th><th>最終階段</th></tr></thead><tbody id="compareTable"></tbody></table></div>
+  </div>
+</section>
+
+<section id="venues" class="panel">
+  <div class="section">
+    <h2>16 座球場與主辦城市互動地圖</h2>
+    <p class="note">地圖標示 3 個主辦國、16 個主辦城市／都會區及官方賽事球場。容量採 FIFA 於 2026 年 6 月確認的最終賽事容量；地圖座標用於場館定位。</p>
+    <div class="country-summary" id="countrySummary"></div>
+    <div class="venue-controls">
+      <label>搜尋城市／球場<input id="venueSearch" placeholder="例如：東京不會出現；可搜尋 Toronto、墨西哥城、MetLife…"></label>
+      <label>主辦國<select id="venueCountry"><option value="">全部主辦國</option><option value="CA">加拿大</option><option value="MX">墨西哥</option><option value="US">美國</option></select></label>
+      <label>排序<select id="venueSort"><option value="capacityDesc">容量：大 → 小</option><option value="capacityAsc">容量：小 → 大</option><option value="city">城市名稱</option></select></label>
+    </div>
+    <div class="map-layout" style="margin-top:14px">
+      <div id="venueMap" aria-label="2026 FIFA 世界盃主辦城市與球場地圖"></div>
+      <div id="venueList" class="venue-list"></div>
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="section"><h2>球場容量排名</h2><div class="chart-box tall"><canvas id="venueCapacityChart"></canvas></div></div>
+    <div class="section">
+      <h2>主辦分布</h2>
+      <div id="hostDistribution"></div>
+      <div class="source-box" style="margin-top:14px">
+        <strong>資料來源</strong>
+        <p class="note">主辦城市、球場與容量以 FIFA 官方資料為主；比賽結果沿用本站最終賽果資料集。地圖底圖由 OpenStreetMap 提供。</p>
+        <a id="sourceHostCities" target="_blank" rel="noopener">FIFA 主辦城市</a> ·
+        <a id="sourceStadiums" target="_blank" rel="noopener">FIFA 球場資料</a> ·
+        <a id="sourceSchedule" target="_blank" rel="noopener">FIFA 賽程與結果</a>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="footer">
+  本頁為 GitHub Pages 友善的靜態網站，不需要 API Key。地圖使用 Leaflet + OpenStreetMap，圖表使用 Chart.js；若完全離線開啟，核心賽事資料仍可使用，但地圖底圖與外部圖表函式庫需要網路載入。
+</footer>
+</div>
+
+<script>
+const DATA = {"teams": {"MEX": {"name": "墨西哥", "flag": "🇲🇽"}, "RSA": {"name": "南非", "flag": "🇿🇦"}, "KOR": {"name": "韓國", "flag": "🇰🇷"}, "CZE": {"name": "捷克", "flag": "🇨🇿"}, "CAN": {"name": "加拿大", "flag": "🇨🇦"}, "BIH": {"name": "波士尼亞與赫塞哥維納", "flag": "🇧🇦"}, "QAT": {"name": "卡達", "flag": "🇶🇦"}, "SUI": {"name": "瑞士", "flag": "🇨🇭"}, "BRA": {"name": "巴西", "flag": "🇧🇷"}, "MAR": {"name": "摩洛哥", "flag": "🇲🇦"}, "HTI": {"name": "海地", "flag": "🇭🇹"}, "SCO": {"name": "蘇格蘭", "flag": "🏴"}, "USA": {"name": "美國", "flag": "🇺🇸"}, "PAR": {"name": "巴拉圭", "flag": "🇵🇾"}, "AUS": {"name": "澳洲", "flag": "🇦🇺"}, "TUR": {"name": "土耳其", "flag": "🇹🇷"}, "GER": {"name": "德國", "flag": "🇩🇪"}, "CUW": {"name": "古拉索", "flag": "🇨🇼"}, "CIV": {"name": "象牙海岸", "flag": "🇨🇮"}, "ECU": {"name": "厄瓜多", "flag": "🇪🇨"}, "NED": {"name": "荷蘭", "flag": "🇳🇱"}, "JPN": {"name": "日本", "flag": "🇯🇵"}, "SWE": {"name": "瑞典", "flag": "🇸🇪"}, "TUN": {"name": "突尼西亞", "flag": "🇹🇳"}, "BEL": {"name": "比利時", "flag": "🇧🇪"}, "EGY": {"name": "埃及", "flag": "🇪🇬"}, "IRI": {"name": "伊朗", "flag": "🇮🇷"}, "NZL": {"name": "紐西蘭", "flag": "🇳🇿"}, "ESP": {"name": "西班牙", "flag": "🇪🇸"}, "CPV": {"name": "維德角", "flag": "🇨🇻"}, "KSA": {"name": "沙烏地阿拉伯", "flag": "🇸🇦"}, "URU": {"name": "烏拉圭", "flag": "🇺🇾"}, "FRA": {"name": "法國", "flag": "🇫🇷"}, "SEN": {"name": "塞內加爾", "flag": "🇸🇳"}, "IRQ": {"name": "伊拉克", "flag": "🇮🇶"}, "NOR": {"name": "挪威", "flag": "🇳🇴"}, "ARG": {"name": "阿根廷", "flag": "🇦🇷"}, "DZA": {"name": "阿爾及利亞", "flag": "🇩🇿"}, "AUT": {"name": "奧地利", "flag": "🇦🇹"}, "JOR": {"name": "約旦", "flag": "🇯🇴"}, "POR": {"name": "葡萄牙", "flag": "🇵🇹"}, "COD": {"name": "剛果民主共和國", "flag": "🇨🇩"}, "UZB": {"name": "烏茲別克", "flag": "🇺🇿"}, "COL": {"name": "哥倫比亞", "flag": "🇨🇴"}, "ENG": {"name": "英格蘭", "flag": "🏴"}, "CRO": {"name": "克羅埃西亞", "flag": "🇭🇷"}, "GHA": {"name": "迦納", "flag": "🇬🇭"}, "PAN": {"name": "巴拿馬", "flag": "🇵🇦"}}, "matches": [{"id": 1, "date": "2026-06-12", "stage": "小組賽", "group": "A", "home": "MEX", "homeScore": 2, "away": "RSA", "awayScore": 0, "pens": null, "note": ""}, {"id": 2, "date": "2026-06-12", "stage": "小組賽", "group": "A", "home": "KOR", "homeScore": 2, "away": "CZE", "awayScore": 1, "pens": null, "note": ""}, {"id": 3, "date": "2026-06-13", "stage": "小組賽", "group": "B", "home": "CAN", "homeScore": 1, "away": "BIH", "awayScore": 1, "pens": null, "note": ""}, {"id": 4, "date": "2026-06-13", "stage": "小組賽", "group": "D", "home": "USA", "homeScore": 4, "away": "PAR", "awayScore": 1, "pens": null, "note": ""}, {"id": 5, "date": "2026-06-14", "stage": "小組賽", "group": "B", "home": "QAT", "homeScore": 1, "away": "SUI", "awayScore": 1, "pens": null, "note": ""}, {"id": 6, "date": "2026-06-14", "stage": "小組賽", "group": "C", "home": "BRA", "homeScore": 1, "away": "MAR", "awayScore": 1, "pens": null, "note": ""}, {"id": 7, "date": "2026-06-14", "stage": "小組賽", "group": "C", "home": "HTI", "homeScore": 0, "away": "SCO", "awayScore": 1, "pens": null, "note": ""}, {"id": 8, "date": "2026-06-14", "stage": "小組賽", "group": "D", "home": "AUS", "homeScore": 2, "away": "TUR", "awayScore": 0, "pens": null, "note": ""}, {"id": 9, "date": "2026-06-15", "stage": "小組賽", "group": "E", "home": "GER", "homeScore": 7, "away": "CUW", "awayScore": 1, "pens": null, "note": ""}, {"id": 10, "date": "2026-06-15", "stage": "小組賽", "group": "F", "home": "NED", "homeScore": 2, "away": "JPN", "awayScore": 2, "pens": null, "note": ""}, {"id": 11, "date": "2026-06-15", "stage": "小組賽", "group": "E", "home": "CIV", "homeScore": 1, "away": "ECU", "awayScore": 0, "pens": null, "note": ""}, {"id": 12, "date": "2026-06-15", "stage": "小組賽", "group": "F", "home": "SWE", "homeScore": 5, "away": "TUN", "awayScore": 1, "pens": null, "note": ""}, {"id": 13, "date": "2026-06-16", "stage": "小組賽", "group": "H", "home": "ESP", "homeScore": 0, "away": "CPV", "awayScore": 0, "pens": null, "note": ""}, {"id": 14, "date": "2026-06-16", "stage": "小組賽", "group": "G", "home": "BEL", "homeScore": 1, "away": "EGY", "awayScore": 1, "pens": null, "note": ""}, {"id": 15, "date": "2026-06-16", "stage": "小組賽", "group": "H", "home": "KSA", "homeScore": 1, "away": "URU", "awayScore": 1, "pens": null, "note": ""}, {"id": 16, "date": "2026-06-16", "stage": "小組賽", "group": "G", "home": "IRI", "homeScore": 2, "away": "NZL", "awayScore": 2, "pens": null, "note": ""}, {"id": 17, "date": "2026-06-17", "stage": "小組賽", "group": "I", "home": "FRA", "homeScore": 3, "away": "SEN", "awayScore": 1, "pens": null, "note": ""}, {"id": 18, "date": "2026-06-17", "stage": "小組賽", "group": "I", "home": "IRQ", "homeScore": 1, "away": "NOR", "awayScore": 4, "pens": null, "note": ""}, {"id": 19, "date": "2026-06-17", "stage": "小組賽", "group": "J", "home": "ARG", "homeScore": 3, "away": "DZA", "awayScore": 0, "pens": null, "note": ""}, {"id": 20, "date": "2026-06-17", "stage": "小組賽", "group": "J", "home": "AUT", "homeScore": 3, "away": "JOR", "awayScore": 1, "pens": null, "note": ""}, {"id": 21, "date": "2026-06-18", "stage": "小組賽", "group": "K", "home": "POR", "homeScore": 1, "away": "COD", "awayScore": 1, "pens": null, "note": ""}, {"id": 22, "date": "2026-06-18", "stage": "小組賽", "group": "L", "home": "ENG", "homeScore": 4, "away": "CRO", "awayScore": 2, "pens": null, "note": ""}, {"id": 23, "date": "2026-06-18", "stage": "小組賽", "group": "L", "home": "GHA", "homeScore": 1, "away": "PAN", "awayScore": 0, "pens": null, "note": ""}, {"id": 24, "date": "2026-06-18", "stage": "小組賽", "group": "K", "home": "UZB", "homeScore": 1, "away": "COL", "awayScore": 3, "pens": null, "note": ""}, {"id": 25, "date": "2026-06-19", "stage": "小組賽", "group": "A", "home": "CZE", "homeScore": 1, "away": "RSA", "awayScore": 1, "pens": null, "note": ""}, {"id": 26, "date": "2026-06-19", "stage": "小組賽", "group": "B", "home": "SUI", "homeScore": 4, "away": "BIH", "awayScore": 1, "pens": null, "note": ""}, {"id": 27, "date": "2026-06-19", "stage": "小組賽", "group": "B", "home": "CAN", "homeScore": 6, "away": "QAT", "awayScore": 0, "pens": null, "note": ""}, {"id": 28, "date": "2026-06-19", "stage": "小組賽", "group": "A", "home": "MEX", "homeScore": 1, "away": "KOR", "awayScore": 0, "pens": null, "note": ""}, {"id": 29, "date": "2026-06-20", "stage": "小組賽", "group": "D", "home": "USA", "homeScore": 2, "away": "AUS", "awayScore": 0, "pens": null, "note": ""}, {"id": 30, "date": "2026-06-20", "stage": "小組賽", "group": "C", "home": "SCO", "homeScore": 0, "away": "MAR", "awayScore": 1, "pens": null, "note": ""}, {"id": 31, "date": "2026-06-20", "stage": "小組賽", "group": "C", "home": "BRA", "homeScore": 3, "away": "HTI", "awayScore": 0, "pens": null, "note": ""}, {"id": 32, "date": "2026-06-20", "stage": "小組賽", "group": "D", "home": "TUR", "homeScore": 0, "away": "PAR", "awayScore": 1, "pens": null, "note": ""}, {"id": 33, "date": "2026-06-21", "stage": "小組賽", "group": "F", "home": "NED", "homeScore": 5, "away": "SWE", "awayScore": 1, "pens": null, "note": ""}, {"id": 34, "date": "2026-06-21", "stage": "小組賽", "group": "E", "home": "GER", "homeScore": 2, "away": "CIV", "awayScore": 1, "pens": null, "note": ""}, {"id": 35, "date": "2026-06-21", "stage": "小組賽", "group": "E", "home": "ECU", "homeScore": 0, "away": "CUW", "awayScore": 0, "pens": null, "note": ""}, {"id": 36, "date": "2026-06-21", "stage": "小組賽", "group": "F", "home": "TUN", "homeScore": 0, "away": "JPN", "awayScore": 4, "pens": null, "note": ""}, {"id": 37, "date": "2026-06-22", "stage": "小組賽", "group": "H", "home": "ESP", "homeScore": 4, "away": "KSA", "awayScore": 0, "pens": null, "note": ""}, {"id": 38, "date": "2026-06-22", "stage": "小組賽", "group": "G", "home": "BEL", "homeScore": 0, "away": "IRI", "awayScore": 0, "pens": null, "note": ""}, {"id": 39, "date": "2026-06-22", "stage": "小組賽", "group": "H", "home": "URU", "homeScore": 2, "away": "CPV", "awayScore": 2, "pens": null, "note": ""}, {"id": 40, "date": "2026-06-22", "stage": "小組賽", "group": "G", "home": "NZL", "homeScore": 1, "away": "EGY", "awayScore": 3, "pens": null, "note": ""}, {"id": 41, "date": "2026-06-23", "stage": "小組賽", "group": "J", "home": "ARG", "homeScore": 2, "away": "AUT", "awayScore": 0, "pens": null, "note": ""}, {"id": 42, "date": "2026-06-23", "stage": "小組賽", "group": "I", "home": "FRA", "homeScore": 3, "away": "IRQ", "awayScore": 0, "pens": null, "note": ""}, {"id": 43, "date": "2026-06-23", "stage": "小組賽", "group": "I", "home": "NOR", "homeScore": 3, "away": "SEN", "awayScore": 2, "pens": null, "note": ""}, {"id": 44, "date": "2026-06-23", "stage": "小組賽", "group": "J", "home": "JOR", "homeScore": 1, "away": "DZA", "awayScore": 2, "pens": null, "note": ""}, {"id": 45, "date": "2026-06-24", "stage": "小組賽", "group": "K", "home": "POR", "homeScore": 5, "away": "UZB", "awayScore": 0, "pens": null, "note": ""}, {"id": 46, "date": "2026-06-24", "stage": "小組賽", "group": "L", "home": "ENG", "homeScore": 0, "away": "GHA", "awayScore": 0, "pens": null, "note": ""}, {"id": 47, "date": "2026-06-24", "stage": "小組賽", "group": "L", "home": "PAN", "homeScore": 0, "away": "CRO", "awayScore": 1, "pens": null, "note": ""}, {"id": 48, "date": "2026-06-24", "stage": "小組賽", "group": "K", "home": "COL", "homeScore": 1, "away": "COD", "awayScore": 0, "pens": null, "note": ""}, {"id": 49, "date": "2026-06-25", "stage": "小組賽", "group": "B", "home": "SUI", "homeScore": 2, "away": "CAN", "awayScore": 1, "pens": null, "note": ""}, {"id": 50, "date": "2026-06-25", "stage": "小組賽", "group": "B", "home": "BIH", "homeScore": 3, "away": "QAT", "awayScore": 1, "pens": null, "note": ""}, {"id": 51, "date": "2026-06-25", "stage": "小組賽", "group": "C", "home": "SCO", "homeScore": 0, "away": "BRA", "awayScore": 3, "pens": null, "note": ""}, {"id": 52, "date": "2026-06-25", "stage": "小組賽", "group": "C", "home": "MAR", "homeScore": 4, "away": "HTI", "awayScore": 2, "pens": null, "note": ""}, {"id": 53, "date": "2026-06-25", "stage": "小組賽", "group": "A", "home": "CZE", "homeScore": 0, "away": "MEX", "awayScore": 3, "pens": null, "note": ""}, {"id": 54, "date": "2026-06-25", "stage": "小組賽", "group": "A", "home": "RSA", "homeScore": 1, "away": "KOR", "awayScore": 0, "pens": null, "note": ""}, {"id": 55, "date": "2026-06-26", "stage": "小組賽", "group": "E", "home": "ECU", "homeScore": 2, "away": "GER", "awayScore": 1, "pens": null, "note": ""}, {"id": 56, "date": "2026-06-26", "stage": "小組賽", "group": "E", "home": "CUW", "homeScore": 0, "away": "CIV", "awayScore": 2, "pens": null, "note": ""}, {"id": 57, "date": "2026-06-26", "stage": "小組賽", "group": "F", "home": "TUN", "homeScore": 1, "away": "NED", "awayScore": 3, "pens": null, "note": ""}, {"id": 58, "date": "2026-06-26", "stage": "小組賽", "group": "F", "home": "JPN", "homeScore": 1, "away": "SWE", "awayScore": 1, "pens": null, "note": ""}, {"id": 59, "date": "2026-06-26", "stage": "小組賽", "group": "D", "home": "TUR", "homeScore": 3, "away": "USA", "awayScore": 2, "pens": null, "note": ""}, {"id": 60, "date": "2026-06-26", "stage": "小組賽", "group": "D", "home": "PAR", "homeScore": 0, "away": "AUS", "awayScore": 0, "pens": null, "note": ""}, {"id": 61, "date": "2026-06-27", "stage": "小組賽", "group": "I", "home": "NOR", "homeScore": 1, "away": "FRA", "awayScore": 4, "pens": null, "note": ""}, {"id": 62, "date": "2026-06-27", "stage": "小組賽", "group": "I", "home": "SEN", "homeScore": 5, "away": "IRQ", "awayScore": 0, "pens": null, "note": ""}, {"id": 63, "date": "2026-06-27", "stage": "小組賽", "group": "H", "home": "URU", "homeScore": 0, "away": "ESP", "awayScore": 1, "pens": null, "note": ""}, {"id": 64, "date": "2026-06-27", "stage": "小組賽", "group": "H", "home": "CPV", "homeScore": 0, "away": "KSA", "awayScore": 0, "pens": null, "note": ""}, {"id": 65, "date": "2026-06-27", "stage": "小組賽", "group": "G", "home": "NZL", "homeScore": 1, "away": "BEL", "awayScore": 5, "pens": null, "note": ""}, {"id": 66, "date": "2026-06-27", "stage": "小組賽", "group": "G", "home": "EGY", "homeScore": 1, "away": "IRI", "awayScore": 1, "pens": null, "note": ""}, {"id": 67, "date": "2026-06-28", "stage": "小組賽", "group": "L", "home": "PAN", "homeScore": 0, "away": "ENG", "awayScore": 2, "pens": null, "note": ""}, {"id": 68, "date": "2026-06-28", "stage": "小組賽", "group": "L", "home": "CRO", "homeScore": 2, "away": "GHA", "awayScore": 1, "pens": null, "note": ""}, {"id": 69, "date": "2026-06-28", "stage": "小組賽", "group": "K", "home": "COL", "homeScore": 0, "away": "POR", "awayScore": 0, "pens": null, "note": ""}, {"id": 70, "date": "2026-06-28", "stage": "小組賽", "group": "K", "home": "COD", "homeScore": 3, "away": "UZB", "awayScore": 1, "pens": null, "note": ""}, {"id": 71, "date": "2026-06-28", "stage": "小組賽", "group": "J", "home": "JOR", "homeScore": 1, "away": "ARG", "awayScore": 3, "pens": null, "note": ""}, {"id": 72, "date": "2026-06-28", "stage": "小組賽", "group": "J", "home": "DZA", "homeScore": 3, "away": "AUT", "awayScore": 3, "pens": null, "note": ""}, {"id": 73, "date": "2026-06-29", "stage": "32強", "group": "", "home": "RSA", "homeScore": 0, "away": "CAN", "awayScore": 1, "pens": null, "note": ""}, {"id": 74, "date": "2026-06-30", "stage": "32強", "group": "", "home": "BRA", "homeScore": 2, "away": "JPN", "awayScore": 1, "pens": null, "note": ""}, {"id": 75, "date": "2026-06-30", "stage": "32強", "group": "", "home": "GER", "homeScore": 1, "away": "PAR", "awayScore": 1, "pens": [3, 4], "note": "PK"}, {"id": 76, "date": "2026-06-30", "stage": "32強", "group": "", "home": "NED", "homeScore": 1, "away": "MAR", "awayScore": 1, "pens": [2, 3], "note": "PK"}, {"id": 77, "date": "2026-07-01", "stage": "32強", "group": "", "home": "CIV", "homeScore": 1, "away": "NOR", "awayScore": 2, "pens": null, "note": ""}, {"id": 78, "date": "2026-07-01", "stage": "32強", "group": "", "home": "FRA", "homeScore": 3, "away": "SWE", "awayScore": 0, "pens": null, "note": ""}, {"id": 79, "date": "2026-07-01", "stage": "32強", "group": "", "home": "MEX", "homeScore": 2, "away": "ECU", "awayScore": 0, "pens": null, "note": ""}, {"id": 80, "date": "2026-07-02", "stage": "32強", "group": "", "home": "ENG", "homeScore": 2, "away": "COD", "awayScore": 1, "pens": null, "note": ""}, {"id": 81, "date": "2026-07-02", "stage": "32強", "group": "", "home": "BEL", "homeScore": 3, "away": "SEN", "awayScore": 2, "pens": null, "note": "延長賽"}, {"id": 82, "date": "2026-07-02", "stage": "32強", "group": "", "home": "USA", "homeScore": 2, "away": "BIH", "awayScore": 0, "pens": null, "note": ""}, {"id": 83, "date": "2026-07-03", "stage": "32強", "group": "", "home": "ESP", "homeScore": 3, "away": "AUT", "awayScore": 0, "pens": null, "note": ""}, {"id": 84, "date": "2026-07-03", "stage": "32強", "group": "", "home": "POR", "homeScore": 2, "away": "CRO", "awayScore": 1, "pens": null, "note": ""}, {"id": 85, "date": "2026-07-03", "stage": "32強", "group": "", "home": "SUI", "homeScore": 2, "away": "DZA", "awayScore": 0, "pens": null, "note": ""}, {"id": 86, "date": "2026-07-04", "stage": "32強", "group": "", "home": "AUS", "homeScore": 1, "away": "EGY", "awayScore": 1, "pens": [2, 4], "note": "PK"}, {"id": 87, "date": "2026-07-04", "stage": "32強", "group": "", "home": "ARG", "homeScore": 3, "away": "CPV", "awayScore": 2, "pens": null, "note": "延長賽"}, {"id": 88, "date": "2026-07-04", "stage": "32強", "group": "", "home": "COL", "homeScore": 1, "away": "GHA", "awayScore": 0, "pens": null, "note": ""}, {"id": 89, "date": "2026-07-05", "stage": "16強", "group": "", "home": "CAN", "homeScore": 0, "away": "MAR", "awayScore": 3, "pens": null, "note": ""}, {"id": 90, "date": "2026-07-05", "stage": "16強", "group": "", "home": "PAR", "homeScore": 0, "away": "FRA", "awayScore": 1, "pens": null, "note": ""}, {"id": 91, "date": "2026-07-06", "stage": "16強", "group": "", "home": "BRA", "homeScore": 1, "away": "NOR", "awayScore": 2, "pens": null, "note": ""}, {"id": 92, "date": "2026-07-06", "stage": "16強", "group": "", "home": "MEX", "homeScore": 2, "away": "ENG", "awayScore": 3, "pens": null, "note": ""}, {"id": 93, "date": "2026-07-07", "stage": "16強", "group": "", "home": "POR", "homeScore": 0, "away": "ESP", "awayScore": 1, "pens": null, "note": ""}, {"id": 94, "date": "2026-07-07", "stage": "16強", "group": "", "home": "USA", "homeScore": 1, "away": "BEL", "awayScore": 4, "pens": null, "note": ""}, {"id": 95, "date": "2026-07-08", "stage": "16強", "group": "", "home": "ARG", "homeScore": 3, "away": "EGY", "awayScore": 2, "pens": null, "note": ""}, {"id": 96, "date": "2026-07-08", "stage": "16強", "group": "", "home": "SUI", "homeScore": 0, "away": "COL", "awayScore": 0, "pens": [4, 3], "note": "PK"}, {"id": 97, "date": "2026-07-10", "stage": "8強", "group": "", "home": "FRA", "homeScore": 2, "away": "MAR", "awayScore": 0, "pens": null, "note": ""}, {"id": 98, "date": "2026-07-11", "stage": "8強", "group": "", "home": "ESP", "homeScore": 2, "away": "BEL", "awayScore": 1, "pens": null, "note": ""}, {"id": 99, "date": "2026-07-12", "stage": "8強", "group": "", "home": "NOR", "homeScore": 1, "away": "ENG", "awayScore": 2, "pens": null, "note": ""}, {"id": 100, "date": "2026-07-12", "stage": "8強", "group": "", "home": "ARG", "homeScore": 3, "away": "SUI", "awayScore": 1, "pens": null, "note": ""}, {"id": 101, "date": "2026-07-15", "stage": "4強", "group": "", "home": "FRA", "homeScore": 0, "away": "ESP", "awayScore": 2, "pens": null, "note": ""}, {"id": 102, "date": "2026-07-16", "stage": "4強", "group": "", "home": "ENG", "homeScore": 1, "away": "ARG", "awayScore": 2, "pens": null, "note": ""}, {"id": 103, "date": "2026-07-19", "stage": "季軍賽", "group": "", "home": "FRA", "homeScore": 4, "away": "ENG", "awayScore": 6, "pens": null, "note": ""}, {"id": 104, "date": "2026-07-20", "stage": "冠軍賽", "group": "", "home": "ESP", "homeScore": 1, "away": "ARG", "awayScore": 0, "pens": null, "note": ""}], "standings": {"A": [{"team": "MEX", "P": 3, "W": 3, "D": 0, "L": 0, "GF": 6, "GA": 0, "Pts": 9, "GD": 6, "rank": 1}, {"team": "RSA", "P": 3, "W": 1, "D": 1, "L": 1, "GF": 2, "GA": 3, "Pts": 4, "GD": -1, "rank": 2}, {"team": "KOR", "P": 3, "W": 1, "D": 0, "L": 2, "GF": 2, "GA": 3, "Pts": 3, "GD": -1, "rank": 3}, {"team": "CZE", "P": 3, "W": 0, "D": 1, "L": 2, "GF": 2, "GA": 6, "Pts": 1, "GD": -4, "rank": 4}], "B": [{"team": "SUI", "P": 3, "W": 2, "D": 1, "L": 0, "GF": 7, "GA": 3, "Pts": 7, "GD": 4, "rank": 1}, {"team": "CAN", "P": 3, "W": 1, "D": 1, "L": 1, "GF": 8, "GA": 3, "Pts": 4, "GD": 5, "rank": 2}, {"team": "BIH", "P": 3, "W": 1, "D": 1, "L": 1, "GF": 5, "GA": 6, "Pts": 4, "GD": -1, "rank": 3}, {"team": "QAT", "P": 3, "W": 0, "D": 1, "L": 2, "GF": 2, "GA": 10, "Pts": 1, "GD": -8, "rank": 4}], "C": [{"team": "BRA", "P": 3, "W": 2, "D": 1, "L": 0, "GF": 7, "GA": 1, "Pts": 7, "GD": 6, "rank": 1}, {"team": "MAR", "P": 3, "W": 2, "D": 1, "L": 0, "GF": 6, "GA": 3, "Pts": 7, "GD": 3, "rank": 2}, {"team": "SCO", "P": 3, "W": 1, "D": 0, "L": 2, "GF": 1, "GA": 4, "Pts": 3, "GD": -3, "rank": 3}, {"team": "HTI", "P": 3, "W": 0, "D": 0, "L": 3, "GF": 2, "GA": 8, "Pts": 0, "GD": -6, "rank": 4}], "D": [{"team": "USA", "P": 3, "W": 2, "D": 0, "L": 1, "GF": 8, "GA": 4, "Pts": 6, "GD": 4, "rank": 1}, {"team": "AUS", "P": 3, "W": 1, "D": 1, "L": 1, "GF": 2, "GA": 2, "Pts": 4, "GD": 0, "rank": 2}, {"team": "PAR", "P": 3, "W": 1, "D": 1, "L": 1, "GF": 2, "GA": 4, "Pts": 4, "GD": -2, "rank": 3}, {"team": "TUR", "P": 3, "W": 1, "D": 0, "L": 2, "GF": 3, "GA": 5, "Pts": 3, "GD": -2, "rank": 4}], "E": [{"team": "GER", "P": 3, "W": 2, "D": 0, "L": 1, "GF": 10, "GA": 4, "Pts": 6, "GD": 6, "rank": 1}, {"team": "CIV", "P": 3, "W": 2, "D": 0, "L": 1, "GF": 4, "GA": 2, "Pts": 6, "GD": 2, "rank": 2}, {"team": "ECU", "P": 3, "W": 1, "D": 1, "L": 1, "GF": 2, "GA": 2, "Pts": 4, "GD": 0, "rank": 3}, {"team": "CUW", "P": 3, "W": 0, "D": 1, "L": 2, "GF": 1, "GA": 9, "Pts": 1, "GD": -8, "rank": 4}], "F": [{"team": "NED", "P": 3, "W": 2, "D": 1, "L": 0, "GF": 10, "GA": 4, "Pts": 7, "GD": 6, "rank": 1}, {"team": "JPN", "P": 3, "W": 1, "D": 2, "L": 0, "GF": 7, "GA": 3, "Pts": 5, "GD": 4, "rank": 2}, {"team": "SWE", "P": 3, "W": 1, "D": 1, "L": 1, "GF": 7, "GA": 7, "Pts": 4, "GD": 0, "rank": 3}, {"team": "TUN", "P": 3, "W": 0, "D": 0, "L": 3, "GF": 2, "GA": 12, "Pts": 0, "GD": -10, "rank": 4}], "G": [{"team": "BEL", "P": 3, "W": 1, "D": 2, "L": 0, "GF": 6, "GA": 2, "Pts": 5, "GD": 4, "rank": 1}, {"team": "EGY", "P": 3, "W": 1, "D": 2, "L": 0, "GF": 5, "GA": 3, "Pts": 5, "GD": 2, "rank": 2}, {"team": "IRI", "P": 3, "W": 0, "D": 3, "L": 0, "GF": 3, "GA": 3, "Pts": 3, "GD": 0, "rank": 3}, {"team": "NZL", "P": 3, "W": 0, "D": 1, "L": 2, "GF": 4, "GA": 10, "Pts": 1, "GD": -6, "rank": 4}], "H": [{"team": "ESP", "P": 3, "W": 2, "D": 1, "L": 0, "GF": 5, "GA": 0, "Pts": 7, "GD": 5, "rank": 1}, {"team": "CPV", "P": 3, "W": 0, "D": 3, "L": 0, "GF": 2, "GA": 2, "Pts": 3, "GD": 0, "rank": 2}, {"team": "URU", "P": 3, "W": 0, "D": 2, "L": 1, "GF": 3, "GA": 4, "Pts": 2, "GD": -1, "rank": 3}, {"team": "KSA", "P": 3, "W": 0, "D": 2, "L": 1, "GF": 1, "GA": 5, "Pts": 2, "GD": -4, "rank": 4}], "I": [{"team": "FRA", "P": 3, "W": 3, "D": 0, "L": 0, "GF": 10, "GA": 2, "Pts": 9, "GD": 8, "rank": 1}, {"team": "NOR", "P": 3, "W": 2, "D": 0, "L": 1, "GF": 8, "GA": 7, "Pts": 6, "GD": 1, "rank": 2}, {"team": "SEN", "P": 3, "W": 1, "D": 0, "L": 2, "GF": 8, "GA": 6, "Pts": 3, "GD": 2, "rank": 3}, {"team": "IRQ", "P": 3, "W": 0, "D": 0, "L": 3, "GF": 1, "GA": 12, "Pts": 0, "GD": -11, "rank": 4}], "J": [{"team": "ARG", "P": 3, "W": 3, "D": 0, "L": 0, "GF": 8, "GA": 1, "Pts": 9, "GD": 7, "rank": 1}, {"team": "AUT", "P": 3, "W": 1, "D": 1, "L": 1, "GF": 6, "GA": 6, "Pts": 4, "GD": 0, "rank": 2}, {"team": "DZA", "P": 3, "W": 1, "D": 1, "L": 1, "GF": 5, "GA": 7, "Pts": 4, "GD": -2, "rank": 3}, {"team": "JOR", "P": 3, "W": 0, "D": 0, "L": 3, "GF": 3, "GA": 8, "Pts": 0, "GD": -5, "rank": 4}], "K": [{"team": "COL", "P": 3, "W": 2, "D": 1, "L": 0, "GF": 4, "GA": 1, "Pts": 7, "GD": 3, "rank": 1}, {"team": "POR", "P": 3, "W": 1, "D": 2, "L": 0, "GF": 6, "GA": 1, "Pts": 5, "GD": 5, "rank": 2}, {"team": "COD", "P": 3, "W": 1, "D": 1, "L": 1, "GF": 4, "GA": 3, "Pts": 4, "GD": 1, "rank": 3}, {"team": "UZB", "P": 3, "W": 0, "D": 0, "L": 3, "GF": 2, "GA": 11, "Pts": 0, "GD": -9, "rank": 4}], "L": [{"team": "ENG", "P": 3, "W": 2, "D": 1, "L": 0, "GF": 6, "GA": 2, "Pts": 7, "GD": 4, "rank": 1}, {"team": "CRO", "P": 3, "W": 2, "D": 0, "L": 1, "GF": 5, "GA": 5, "Pts": 6, "GD": 0, "rank": 2}, {"team": "GHA", "P": 3, "W": 1, "D": 1, "L": 1, "GF": 2, "GA": 2, "Pts": 4, "GD": 0, "rank": 3}, {"team": "PAN", "P": 3, "W": 0, "D": 0, "L": 3, "GF": 0, "GA": 4, "Pts": 0, "GD": -4, "rank": 4}]}, "teamStats": {"MEX": {"MP": 5, "W": 4, "D": 0, "L": 1, "GF": 10, "GA": 3, "GD": 7}, "RSA": {"MP": 4, "W": 1, "D": 1, "L": 2, "GF": 2, "GA": 4, "GD": -2}, "KOR": {"MP": 3, "W": 1, "D": 0, "L": 2, "GF": 2, "GA": 3, "GD": -1}, "CZE": {"MP": 3, "W": 0, "D": 1, "L": 2, "GF": 2, "GA": 6, "GD": -4}, "CAN": {"MP": 5, "W": 2, "D": 1, "L": 2, "GF": 9, "GA": 6, "GD": 3}, "BIH": {"MP": 4, "W": 1, "D": 1, "L": 2, "GF": 5, "GA": 8, "GD": -3}, "QAT": {"MP": 3, "W": 0, "D": 1, "L": 2, "GF": 2, "GA": 10, "GD": -8}, "SUI": {"MP": 6, "W": 4, "D": 1, "L": 1, "GF": 10, "GA": 6, "GD": 4}, "BRA": {"MP": 5, "W": 3, "D": 1, "L": 1, "GF": 10, "GA": 4, "GD": 6}, "MAR": {"MP": 6, "W": 4, "D": 1, "L": 1, "GF": 10, "GA": 6, "GD": 4}, "HTI": {"MP": 3, "W": 0, "D": 0, "L": 3, "GF": 2, "GA": 8, "GD": -6}, "SCO": {"MP": 3, "W": 1, "D": 0, "L": 2, "GF": 1, "GA": 4, "GD": -3}, "USA": {"MP": 5, "W": 3, "D": 0, "L": 2, "GF": 11, "GA": 8, "GD": 3}, "PAR": {"MP": 5, "W": 2, "D": 1, "L": 2, "GF": 3, "GA": 6, "GD": -3}, "AUS": {"MP": 4, "W": 1, "D": 1, "L": 2, "GF": 3, "GA": 3, "GD": 0}, "TUR": {"MP": 3, "W": 1, "D": 0, "L": 2, "GF": 3, "GA": 5, "GD": -2}, "GER": {"MP": 4, "W": 2, "D": 0, "L": 2, "GF": 11, "GA": 5, "GD": 6}, "CUW": {"MP": 3, "W": 0, "D": 1, "L": 2, "GF": 1, "GA": 9, "GD": -8}, "CIV": {"MP": 4, "W": 2, "D": 0, "L": 2, "GF": 5, "GA": 4, "GD": 1}, "ECU": {"MP": 4, "W": 1, "D": 1, "L": 2, "GF": 2, "GA": 4, "GD": -2}, "NED": {"MP": 4, "W": 2, "D": 1, "L": 1, "GF": 11, "GA": 5, "GD": 6}, "JPN": {"MP": 4, "W": 1, "D": 2, "L": 1, "GF": 8, "GA": 5, "GD": 3}, "SWE": {"MP": 4, "W": 1, "D": 1, "L": 2, "GF": 7, "GA": 10, "GD": -3}, "TUN": {"MP": 3, "W": 0, "D": 0, "L": 3, "GF": 2, "GA": 12, "GD": -10}, "BEL": {"MP": 6, "W": 3, "D": 2, "L": 1, "GF": 14, "GA": 7, "GD": 7}, "EGY": {"MP": 5, "W": 2, "D": 2, "L": 1, "GF": 8, "GA": 7, "GD": 1}, "IRI": {"MP": 3, "W": 0, "D": 3, "L": 0, "GF": 3, "GA": 3, "GD": 0}, "NZL": {"MP": 3, "W": 0, "D": 1, "L": 2, "GF": 4, "GA": 10, "GD": -6}, "ESP": {"MP": 8, "W": 7, "D": 1, "L": 0, "GF": 14, "GA": 1, "GD": 13}, "CPV": {"MP": 4, "W": 0, "D": 3, "L": 1, "GF": 4, "GA": 5, "GD": -1}, "KSA": {"MP": 3, "W": 0, "D": 2, "L": 1, "GF": 1, "GA": 5, "GD": -4}, "URU": {"MP": 3, "W": 0, "D": 2, "L": 1, "GF": 3, "GA": 4, "GD": -1}, "FRA": {"MP": 8, "W": 6, "D": 0, "L": 2, "GF": 20, "GA": 10, "GD": 10}, "SEN": {"MP": 4, "W": 1, "D": 0, "L": 3, "GF": 10, "GA": 9, "GD": 1}, "IRQ": {"MP": 3, "W": 0, "D": 0, "L": 3, "GF": 1, "GA": 12, "GD": -11}, "NOR": {"MP": 6, "W": 4, "D": 0, "L": 2, "GF": 13, "GA": 11, "GD": 2}, "ARG": {"MP": 8, "W": 7, "D": 0, "L": 1, "GF": 19, "GA": 8, "GD": 11}, "DZA": {"MP": 4, "W": 1, "D": 1, "L": 2, "GF": 5, "GA": 9, "GD": -4}, "AUT": {"MP": 4, "W": 1, "D": 1, "L": 2, "GF": 6, "GA": 9, "GD": -3}, "JOR": {"MP": 3, "W": 0, "D": 0, "L": 3, "GF": 3, "GA": 8, "GD": -5}, "POR": {"MP": 5, "W": 2, "D": 2, "L": 1, "GF": 8, "GA": 3, "GD": 5}, "COD": {"MP": 4, "W": 1, "D": 1, "L": 2, "GF": 5, "GA": 5, "GD": 0}, "UZB": {"MP": 3, "W": 0, "D": 0, "L": 3, "GF": 2, "GA": 11, "GD": -9}, "COL": {"MP": 5, "W": 3, "D": 1, "L": 1, "GF": 5, "GA": 1, "GD": 4}, "ENG": {"MP": 8, "W": 6, "D": 1, "L": 1, "GF": 20, "GA": 12, "GD": 8}, "CRO": {"MP": 4, "W": 2, "D": 0, "L": 2, "GF": 6, "GA": 7, "GD": -1}, "GHA": {"MP": 4, "W": 1, "D": 1, "L": 2, "GF": 2, "GA": 3, "GD": -1}, "PAN": {"MP": 3, "W": 0, "D": 0, "L": 3, "GF": 0, "GA": 4, "GD": -4}}, "meta": {"champion": "ESP", "runnerUp": "ARG", "third": "ENG", "fourth": "FRA", "sourceUpdated": "2026-07-20", "timezone": "Asia/Taipei"}, "venues": [{"id": "toronto", "country": "加拿大", "countryCode": "CA", "city": "多倫多", "official": "Toronto Stadium", "local": "BMO Field", "capacity": 43036, "lat": 43.6332, "lng": -79.4186}, {"id": "vancouver", "country": "加拿大", "countryCode": "CA", "city": "溫哥華", "official": "BC Place Vancouver", "local": "BC Place", "capacity": 52497, "lat": 49.2767, "lng": -123.1119}, {"id": "mexico-city", "country": "墨西哥", "countryCode": "MX", "city": "墨西哥城", "official": "Mexico City Stadium", "local": "Estadio Azteca", "capacity": 80824, "lat": 19.3029, "lng": -99.1505}, {"id": "guadalajara", "country": "墨西哥", "countryCode": "MX", "city": "瓜達拉哈拉", "official": "Guadalajara Stadium", "local": "Estadio Akron", "capacity": 45664, "lat": 20.6818, "lng": -103.4625}, {"id": "monterrey", "country": "墨西哥", "countryCode": "MX", "city": "蒙特雷", "official": "Monterrey Stadium", "local": "Estadio BBVA", "capacity": 51243, "lat": 25.6693, "lng": -100.2446}, {"id": "atlanta", "country": "美國", "countryCode": "US", "city": "亞特蘭大", "official": "Atlanta Stadium", "local": "Mercedes-Benz Stadium", "capacity": 68239, "lat": 33.7554, "lng": -84.4008}, {"id": "boston", "country": "美國", "countryCode": "US", "city": "波士頓", "official": "Boston Stadium", "local": "Gillette Stadium (Foxborough)", "capacity": 64146, "lat": 42.0909, "lng": -71.2643}, {"id": "dallas", "country": "美國", "countryCode": "US", "city": "達拉斯", "official": "Dallas Stadium", "local": "AT&T Stadium (Arlington)", "capacity": 70649, "lat": 32.7473, "lng": -97.0945}, {"id": "houston", "country": "美國", "countryCode": "US", "city": "休士頓", "official": "Houston Stadium", "local": "NRG Stadium", "capacity": 68777, "lat": 29.6847, "lng": -95.4107}, {"id": "kansas-city", "country": "美國", "countryCode": "US", "city": "堪薩斯城", "official": "Kansas City Stadium", "local": "Arrowhead Stadium", "capacity": 69045, "lat": 39.0489, "lng": -94.4839}, {"id": "los-angeles", "country": "美國", "countryCode": "US", "city": "洛杉磯", "official": "Los Angeles Stadium", "local": "SoFi Stadium (Inglewood)", "capacity": 70492, "lat": 33.9535, "lng": -118.3392}, {"id": "miami", "country": "美國", "countryCode": "US", "city": "邁阿密", "official": "Miami Stadium", "local": "Hard Rock Stadium", "capacity": 64478, "lat": 25.958, "lng": -80.2389}, {"id": "new-york-new-jersey", "country": "美國", "countryCode": "US", "city": "紐約／紐澤西", "official": "New York New Jersey Stadium", "local": "MetLife Stadium (East Rutherford)", "capacity": 80663, "lat": 40.8135, "lng": -74.0745}, {"id": "philadelphia", "country": "美國", "countryCode": "US", "city": "費城", "official": "Philadelphia Stadium", "local": "Lincoln Financial Field", "capacity": 68324, "lat": 39.9008, "lng": -75.1675}, {"id": "san-francisco-bay-area", "country": "美國", "countryCode": "US", "city": "舊金山灣區", "official": "San Francisco Bay Area Stadium", "local": "Levi's Stadium (Santa Clara)", "capacity": 68827, "lat": 37.403, "lng": -121.97}, {"id": "seattle", "country": "美國", "countryCode": "US", "city": "西雅圖", "official": "Seattle Stadium", "local": "Lumen Field", "capacity": 66925, "lat": 47.5952, "lng": -122.3316}], "sources": {"fifaHostCities": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/fifa-world-cup-2026-hosts-cities-dates-usa-mexico-canada", "fifaStadiums": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/world-cup-2026-stadiums-fifa-soccer-football-mexico-usa-canada", "fifaSchedule": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/match-schedule-fixtures-results-teams-stadiums"}};
+const {teams,matches,standings,teamStats,venues,sources}=DATA;
+const stageOrder=["小組賽","32強","16強","8強","4強","季軍賽","冠軍賽"];
+const stageScore={"小組賽":1,"32強":2,"16強":3,"8強":4,"4強":5,"季軍賽":6,"冠軍賽":7};
+const stagePath=["小組賽","32強","16強","8強","4強","冠軍賽"];
+let charts={};
+let venueMap=null, venueLayer=null;
+
+function teamName(code){return teams[code].name}
+function teamLabel(code){return `${teams[code].flag} ${teams[code].name}`}
+function winnerCode(m){if(m.pens)return m.pens[0]>m.pens[1]?m.home:m.away;if(m.homeScore>m.awayScore)return m.home;if(m.awayScore>m.homeScore)return m.away;return ""}
+function scoreText(m){let s=`${m.homeScore}－${m.awayScore}`;if(m.pens)s+=`（PK ${m.pens[0]}－${m.pens[1]}）`;return s}
+function fmtDate(s){const [y,m,d]=s.split("-");return `${y}/${m}/${d}`}
+function stageReached(code){const ms=matches.filter(m=>m.home===code||m.away===code);return ms.length?ms[ms.length-1].stage:"小組賽"}
+function pct(n){return `${(n*100).toFixed(1)}%`}
+function palette(i){return ["#1769ff","#dc3f56","#0c9b6c","#7656d6"][i%4]}
+
+const totalGoals=matches.reduce((a,m)=>a+m.homeScore+m.awayScore,0);
+const groupGoals=matches.filter(m=>m.stage==="小組賽").reduce((a,m)=>a+m.homeScore+m.awayScore,0);
+const koGoals=totalGoals-groupGoals;
+document.getElementById("metrics").innerHTML=[
+  ["參賽隊伍","48","12 組 × 4 隊"],["總場次",matches.length,"72 場小組賽 + 32 場淘汰賽"],["總進球",totalGoals,"不含 PK 戰進球"],
+  ["主辦城市","16","加拿大 2／墨西哥 3／美國 11"],["賽事球場","16","跨 3 個主辦國"],["冠軍","西班牙","決賽 1－0 阿根廷"]
+].map(x=>`<div class="metric"><small>${x[0]}</small><strong>${x[1]}</strong><div class="sub">${x[2]}</div></div>`).join("");
+
+const stages=stageOrder.map(stage=>{const ms=matches.filter(m=>m.stage===stage);return {stage,count:ms.length,goals:ms.reduce((a,m)=>a+m.homeScore+m.awayScore,0)}});
+const maxStageGoals=Math.max(...stages.map(x=>x.goals));
+document.getElementById("stageBars").innerHTML=stages.map(x=>`<div class="bar-row"><span>${x.stage}</span><div class="bar-track"><div class="bar-fill" style="width:${x.goals/maxStageGoals*100}%"></div></div><strong>${x.goals}</strong></div>`).join("")+`<p class="note">右側數字為該階段總進球數。</p>`;
+
+function teamStatRanking(key){return Object.entries(teamStats).map(([code,s])=>({code,...s})).sort((a,b)=>b[key]-a[key]||b.GD-a.GD||b.GF-a.GF)}
+function renderBars(target,arr,key){const max=Math.max(...arr.map(x=>x[key]));document.getElementById(target).innerHTML=arr.slice(0,8).map(x=>`<div class="bar-row"><span>${teamLabel(x.code)}</span><div class="bar-track"><div class="bar-fill" style="width:${x[key]/max*100}%"></div></div><strong>${x[key]}</strong></div>`).join("")}
+renderBars("topGoals",teamStatRanking("GF"),"GF");renderBars("topWins",teamStatRanking("W"),"W");
+
+function switchTab(id){
+  document.querySelectorAll(".panel").forEach(x=>x.classList.toggle("active",x.id===id));
+  document.querySelectorAll(".tab-btn").forEach(x=>x.classList.toggle("active",x.dataset.tab===id));
+  if(id==="venues") setTimeout(()=>{if(venueMap)venueMap.invalidateSize()},120);
+  window.scrollTo({top:document.querySelector(".nav").offsetTop-6,behavior:"smooth"});
+}
+document.querySelectorAll(".tab-btn").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
+document.querySelectorAll("[data-jump]").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.jump)));
+
+const sortedTeamCodes=Object.keys(teams).sort((a,b)=>teamName(a).localeCompare(teamName(b),"zh-Hant"));
+function fillTeamSelect(el,blankText){el.innerHTML=(blankText!==undefined?`<option value="">${blankText}</option>`:"")+sortedTeamCodes.map(c=>`<option value="${c}">${teamLabel(c)}</option>`).join("")}
+fillTeamSelect(document.getElementById("teamFilter"),"全部球隊");fillTeamSelect(document.getElementById("bracketTeam"),"顯示全部");fillTeamSelect(document.getElementById("teamAnalysis"));
+document.getElementById("teamAnalysis").value="ESP";
+stageOrder.forEach(s=>document.getElementById("stageFilter").insertAdjacentHTML("beforeend",`<option>${s}</option>`));
+"A B C D E F G H I J K L".split(" ").forEach(g=>document.getElementById("groupFilter").insertAdjacentHTML("beforeend",`<option value="${g}">${g} 組</option>`));
+
+function filteredMatches(){
+  const q=document.getElementById("searchInput").value.trim().toLowerCase(),st=document.getElementById("stageFilter").value,gr=document.getElementById("groupFilter").value,tf=document.getElementById("teamFilter").value,sort=document.getElementById("sortFilter").value;
+  let out=matches.filter(m=>{const txt=`${teamName(m.home)} ${teamName(m.away)} ${m.home} ${m.away} ${m.stage} ${m.group}`.toLowerCase();return(!q||txt.includes(q))&&(!st||m.stage===st)&&(!gr||m.group===gr)&&(!tf||m.home===tf||m.away===tf)});
+  return [...out].sort((a,b)=>sort==="dateDesc"?b.date.localeCompare(a.date)||b.id-a.id:sort==="goalsDesc"?(b.homeScore+b.awayScore)-(a.homeScore+a.awayScore)||a.date.localeCompare(b.date):sort==="marginDesc"?Math.abs(b.homeScore-b.awayScore)-Math.abs(a.homeScore-a.awayScore)||a.date.localeCompare(b.date):a.date.localeCompare(b.date)||a.id-b.id);
+}
+function renderMatches(){
+  const out=filteredMatches();document.getElementById("matchCount").textContent=`顯示 ${out.length} / ${matches.length} 場`;
+  document.getElementById("matchesBody").innerHTML=out.length?out.map(m=>{const w=winnerCode(m);return `<tr><td>${fmtDate(m.date)}</td><td><span class="badge">${m.stage}</span></td><td>${m.group?m.group+" 組":"—"}</td><td class="${w===m.home?"winner":""}">${teamLabel(m.home)}</td><td class="score">${scoreText(m)}</td><td class="${w===m.away?"winner":""}">${teamLabel(m.away)}</td><td>${m.note||"—"}</td></tr>`}).join(""):`<tr><td colspan="7" class="empty">找不到符合條件的賽事。</td></tr>`;
+}
+["searchInput","stageFilter","groupFilter","teamFilter","sortFilter"].forEach(id=>document.getElementById(id).addEventListener("input",renderMatches));
+document.getElementById("resetFilters").addEventListener("click",()=>{["searchInput","stageFilter","groupFilter","teamFilter"].forEach(id=>document.getElementById(id).value="");document.getElementById("sortFilter").value="dateAsc";renderMatches()});
+document.getElementById("downloadCsv").addEventListener("click",()=>{const rows=[["台灣日期","階段","小組","主隊","主隊進球","客隊進球","客隊","PK","備註"]];filteredMatches().forEach(m=>rows.push([m.date,m.stage,m.group,teamName(m.home),m.homeScore,m.awayScore,teamName(m.away),m.pens?m.pens.join("-"):"",m.note]));const csv="\ufeff"+rows.map(r=>r.map(v=>`"${String(v).replaceAll('"','""')}"`).join(",")).join("\n");const blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="FIFA_World_Cup_2026_filtered_results.csv";a.click();URL.revokeObjectURL(a.href)});
+renderMatches();
+
+const officialThirdQualifiers=new Set(["BIH","PAR","ECU","SWE","SEN","DZA","COD","GHA"]);
+document.getElementById("groupGrid").innerHTML=Object.entries(standings).map(([g,rows])=>`<div class="group-card"><h3><span>${g} 組</span><span class="badge">${rows[0].Pts} pts 首名</span></h3><table><thead><tr><th>#</th><th>球隊</th><th>賽</th><th>勝</th><th>和</th><th>負</th><th>得失</th><th>分</th></tr></thead><tbody>${rows.map(r=>`<tr class="${r.rank<=2?"rank-qual":r.rank===3?"rank-third":""}"><td>${r.rank}</td><td>${teamLabel(r.team)} ${r.rank===3&&officialThirdQualifiers.has(r.team)?'<span class="badge gold">最佳第三晉級</span>':""}</td><td>${r.P}</td><td>${r.W}</td><td>${r.D}</td><td>${r.L}</td><td>${r.GD>0?"+":""}${r.GD}</td><td><strong>${r.Pts}</strong></td></tr>`).join("")}</tbody></table></div>`).join("");
+
+const knockoutStages=["32強","16強","8強","4強","季軍賽","冠軍賽"];
+function renderBracket(){
+  const chosen=document.getElementById("bracketTeam").value;
+  document.getElementById("bracketGrid").innerHTML=knockoutStages.map(stage=>`<div class="round"><h3>${stage}</h3>${matches.filter(m=>m.stage===stage).map(m=>{const inv=!chosen||m.home===chosen||m.away===chosen,w=winnerCode(m);return `<div class="match-card ${chosen?(inv?"highlight":"dim"):""}"><div class="team-line ${w===m.home?"winner":""}"><span>${teamLabel(m.home)}</span><strong>${m.homeScore}</strong></div><div class="team-line ${w===m.away?"winner":""}"><span>${teamLabel(m.away)}</span><strong>${m.awayScore}</strong></div>${m.pens?`<div class="match-meta">PK ${m.pens[0]}－${m.pens[1]}</div>`:""}<div class="match-meta">${fmtDate(m.date)}${m.note?` · ${m.note}`:""}</div></div>`}).join("")}</div>`).join("")+`<div class="round"><h3>冠軍</h3><div class="champion-box"><div class="cup">🏆</div><strong>${teamLabel("ESP")}</strong><div class="note">2026 世界盃冠軍</div></div></div>`;
+}
+document.getElementById("bracketTeam").addEventListener("change",renderBracket);renderBracket();
+
+function renderTeamAnalysis(){
+  const code=document.getElementById("teamAnalysis").value,s=teamStats[code],ms=matches.filter(m=>m.home===code||m.away===code);
+  const group=Object.entries(standings).find(([g,rows])=>rows.some(r=>r.team===code)),groupRow=group?group[1].find(r=>r.team===code):null,last=ms[ms.length-1],bestStage=last.stage;
+  document.getElementById("teamAnalysisContent").innerHTML=`<div class="team-head"><div class="bigflag">${teams[code].flag}</div><div><h2 style="margin:0">${teams[code].name}</h2><div class="note">${group?group[0]+" 組第 "+groupRow.rank+" 名 · "+groupRow.Pts+" 分":"淘汰賽隊伍"}${code==="ESP"?" · 2026 世界盃冠軍":""}</div></div></div><div class="metrics" style="grid-template-columns:repeat(6,minmax(0,1fr));margin-top:16px">${[["出賽",s.MP],["勝",s.W],["和",s.D],["負",s.L],["進球",s.GF],["失球",s.GA]].map(x=>`<div class="metric"><small>${x[0]}</small><strong>${x[1]}</strong></div>`).join("")}</div><div class="grid2"><div><h3>賽程時間軸</h3><div class="timeline">${ms.map(m=>{const w=winnerCode(m),result=w===code?"勝":w?"負":"和";return `<div class="timeline-item"><strong>${fmtDate(m.date)}｜${m.stage}${m.group?" "+m.group+"組":""}</strong><div>${teamLabel(m.home)} <span class="score">${scoreText(m)}</span> ${teamLabel(m.away)} <span class="badge ${result==="勝"?"green":result==="負"?"red":""}">${result}</span></div></div>`}).join("")}</div></div><div><h3>摘要</h3><div class="section" style="margin:0;box-shadow:none"><div class="kpis-line"><span class="mini">最終階段：${bestStage}</span><span class="mini">淨勝球：${s.GD>0?"+":""}${s.GD}</span><span class="mini">平均進球：${(s.GF/s.MP).toFixed(2)}</span></div><p class="note" style="margin-top:14px">PK 戰採最終晉級結果計算勝負；一般進球統計不計 PK 戰踢進球數。</p></div></div></div>`;
+}
+document.getElementById("teamAnalysis").addEventListener("change",renderTeamAnalysis);renderTeamAnalysis();
+
+/* Team comparison */
+["compare1","compare2"].forEach(id=>fillTeamSelect(document.getElementById(id)));
+["compare3","compare4"].forEach(id=>fillTeamSelect(document.getElementById(id),"不選擇"));
+document.getElementById("compare1").value="ESP";document.getElementById("compare2").value="ARG";document.getElementById("compare3").value="ENG";document.getElementById("compare4").value="FRA";
+
+function selectedCompareTeams(){return [...new Set([...document.querySelectorAll(".compare-select")].map(x=>x.value).filter(Boolean))]}
+function chartDestroy(name){if(charts[name]){charts[name].destroy();charts[name]=null}}
+function renderCompare(){
+  const codes=selectedCompareTeams();
+  document.getElementById("compareSummary").innerHTML=codes.map((c,i)=>{const s=teamStats[c];return `<div class="metric" style="border-top:4px solid ${palette(i)}"><small>${teamLabel(c)}</small><strong>${s.W} 勝</strong><div class="sub">${s.GF} 進球 · ${s.GA} 失球 · ${stageReached(c)}</div></div>`}).join("");
+  document.getElementById("compareTable").innerHTML=codes.map(c=>{const s=teamStats[c];return `<tr><td><strong>${teamLabel(c)}</strong></td><td>${s.MP}</td><td>${s.W}</td><td>${s.D}</td><td>${s.L}</td><td>${s.GF}</td><td>${s.GA}</td><td>${s.GD>0?"+":""}${s.GD}</td><td>${pct(s.W/s.MP)}</td><td>${(s.GF/s.MP).toFixed(2)}</td><td>${stageReached(c)}</td></tr>`}).join("");
+  document.getElementById("comparePaths").innerHTML=codes.map((c,i)=>{const reached=stageScore[stageReached(c)]||1;return `<div style="margin-bottom:16px"><strong style="color:${palette(i)}">${teamLabel(c)}</strong><div class="path-chips" style="margin-top:7px">${stagePath.map(st=>`<span class="path-chip ${stageScore[st]<=reached?"reached":""}">${st}</span>`).join("")}</div></div>`}).join("");
+
+  if(window.Chart){
+    chartDestroy("bar");chartDestroy("radar");chartDestroy("scatter");
+    charts.bar=new Chart(document.getElementById("compareBar"),{type:"bar",data:{labels:["勝場","進球","失球","淨勝球"],datasets:codes.map((c,i)=>({label:teamName(c),data:[teamStats[c].W,teamStats[c].GF,teamStats[c].GA,teamStats[c].GD],backgroundColor:palette(i)}))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom"}},scales:{y:{beginAtZero:true}}}});
+    const maxGfPm=Math.max(...Object.values(teamStats).map(s=>s.GF/s.MP)),maxGaPm=Math.max(...Object.values(teamStats).map(s=>s.GA/s.MP)),maxGdPm=Math.max(...Object.values(teamStats).map(s=>s.GD/s.MP));
+    charts.radar=new Chart(document.getElementById("compareRadar"),{type:"radar",data:{labels:["勝率","場均進球","防守","場均淨勝球","晉級深度"],datasets:codes.map((c,i)=>{const s=teamStats[c],reach=stageScore[stageReached(c)]||1;return {label:teamName(c),data:[s.W/s.MP*100,(s.GF/s.MP)/maxGfPm*100,(1-(s.GA/s.MP)/maxGaPm)*100,Math.max(0,(s.GD/s.MP)/Math.max(.01,maxGdPm)*100),reach/7*100],borderColor:palette(i),backgroundColor:palette(i)+"22",pointBackgroundColor:palette(i)}})},options:{responsive:true,maintainAspectRatio:false,scales:{r:{beginAtZero:true,max:100,ticks:{display:false}}},plugins:{legend:{position:"bottom"}}}});
+    const others=Object.keys(teamStats).filter(c=>!codes.includes(c)).map(c=>({x:teamStats[c].GF,y:teamStats[c].GA,label:teamName(c)}));
+    charts.scatter=new Chart(document.getElementById("teamScatter"),{type:"scatter",data:{datasets:[{label:"其他球隊",data:others,backgroundColor:"#aab4c3",pointRadius:4},...codes.map((c,i)=>({label:teamName(c),data:[{x:teamStats[c].GF,y:teamStats[c].GA,label:teamName(c)}],backgroundColor:palette(i),pointRadius:8,pointHoverRadius:10}))]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom"},tooltip:{callbacks:{label:ctx=>`${ctx.raw.label}: 進球 ${ctx.raw.x}、失球 ${ctx.raw.y}`}}},scales:{x:{title:{display:true,text:"總進球（越右越強）"},beginAtZero:true},y:{title:{display:true,text:"總失球（越低越好）"},beginAtZero:true}}}});
+  }
+}
+document.querySelectorAll(".compare-select").forEach(x=>x.addEventListener("change",renderCompare));renderCompare();
+
+/* Venues & map */
+function countryFlag(code){return code==="CA"?"🇨🇦":code==="MX"?"🇲🇽":"🇺🇸"}
+function filteredVenues(){
+  const q=document.getElementById("venueSearch").value.trim().toLowerCase(),country=document.getElementById("venueCountry").value,sort=document.getElementById("venueSort").value;
+  let arr=venues.filter(v=>(!country||v.countryCode===country)&&(!q||`${v.city} ${v.official} ${v.local} ${v.country}`.toLowerCase().includes(q)));
+  return [...arr].sort((a,b)=>sort==="capacityAsc"?a.capacity-b.capacity:sort==="city"?a.city.localeCompare(b.city,"zh-Hant"):b.capacity-a.capacity);
+}
+function renderVenueList(){
+  const arr=filteredVenues();
+  document.getElementById("venueList").innerHTML=arr.length?arr.map(v=>`<article class="venue-card"><h3>${countryFlag(v.countryCode)} ${v.city}</h3><p><strong>${v.official}</strong></p><p class="note">常用名稱：${v.local}</p><p class="capacity">${v.capacity.toLocaleString()} 席</p><button class="btn secondary venue-focus" data-id="${v.id}" type="button">在地圖定位</button></article>`).join(""):`<div class="empty">找不到符合條件的球場。</div>`;
+  document.querySelectorAll(".venue-focus").forEach(b=>b.addEventListener("click",()=>focusVenue(b.dataset.id)));
+  renderVenueMarkers(arr);
+}
+function initMap(){
+  if(!window.L)return;
+  venueMap=L.map("venueMap",{scrollWheelZoom:false}).setView([37.7,-101],4);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:'&copy; OpenStreetMap contributors'}).addTo(venueMap);
+  venueLayer=L.layerGroup().addTo(venueMap);renderVenueMarkers(venues);
+}
+function renderVenueMarkers(arr){
+  if(!venueMap||!venueLayer)return;venueLayer.clearLayers();
+  arr.forEach(v=>L.marker([v.lat,v.lng]).addTo(venueLayer).bindPopup(`<strong>${countryFlag(v.countryCode)} ${v.city}</strong><br>${v.official}<br><small>${v.local}</small><br><b>${v.capacity.toLocaleString()} 席</b>`));
+  if(arr.length){const bounds=L.latLngBounds(arr.map(v=>[v.lat,v.lng]));venueMap.fitBounds(bounds.pad(.12),{maxZoom:5})}
+}
+function focusVenue(id){const v=venues.find(x=>x.id===id);if(!v||!venueMap)return;venueMap.setView([v.lat,v.lng],10);L.popup().setLatLng([v.lat,v.lng]).setContent(`<strong>${countryFlag(v.countryCode)} ${v.city}</strong><br>${v.official}<br><small>${v.local}</small><br><b>${v.capacity.toLocaleString()} 席</b>`).openOn(venueMap)}
+["venueSearch","venueCountry","venueSort"].forEach(id=>document.getElementById(id).addEventListener("input",renderVenueList));
+const byCountry=[["CA","加拿大"],["MX","墨西哥"],["US","美國"]];
+document.getElementById("countrySummary").innerHTML=byCountry.map(([code,name])=>{const list=venues.filter(v=>v.countryCode===code);return `<div class="country-card"><div>${countryFlag(code)} ${name}</div><strong style="font-size:26px">${list.length} 座</strong><div class="note">總容量 ${list.reduce((a,v)=>a+v.capacity,0).toLocaleString()} 席</div></div>`}).join("");
+document.getElementById("hostDistribution").innerHTML=byCountry.map(([code,name])=>{const n=venues.filter(v=>v.countryCode===code).length;return `<div class="bar-row"><span>${countryFlag(code)} ${name}</span><div class="bar-track"><div class="bar-fill" style="width:${n/11*100}%"></div></div><strong>${n}</strong></div>`}).join("");
+document.getElementById("sourceHostCities").href=sources.fifaHostCities;document.getElementById("sourceStadiums").href=sources.fifaStadiums;document.getElementById("sourceSchedule").href=sources.fifaSchedule;
+
+function renderVenueChart(){
+  if(!window.Chart)return;chartDestroy("venue");
+  const arr=[...venues].sort((a,b)=>b.capacity-a.capacity);
+  charts.venue=new Chart(document.getElementById("venueCapacityChart"),{type:"bar",data:{labels:arr.map(v=>v.city),datasets:[{label:"賽事容量",data:arr.map(v=>v.capacity),backgroundColor:"#1769ff"}]},options:{indexAxis:"y",responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.raw.toLocaleString()} 席`}}},scales:{x:{beginAtZero:true,ticks:{callback:v=>v.toLocaleString()}}}}});
+}
+renderVenueList();renderVenueChart();
+
+/* Load Leaflet after DOM is ready */
+window.addEventListener("load",()=>{initMap()});
+</script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</body>
+</html>
